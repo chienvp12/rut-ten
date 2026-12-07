@@ -11,7 +11,7 @@ export const sportsMotion = {
       { end: 1, x: 0.48, z: 0.72, lift: 166 },
     ],
     firstReveal: 0.48,
-    secondReveal: 0.98,
+    secondReveal: 1,
   },
   pickleball: {
     duration: 2.45,
@@ -23,7 +23,7 @@ export const sportsMotion = {
       { end: 1, x: 0.52, z: 0.75, lift: 29 },
     ],
     firstReveal: 0.35,
-    secondReveal: 0.98,
+    secondReveal: 1,
   },
 };
 
@@ -315,14 +315,22 @@ function drawProjectile(ctx, outdoor, motion, time) {
 }
 
 function drawSceneObjects(ctx, outdoor, motion, time, foreground) {
-  if (!foreground) drawRacket(ctx, outdoor, -0.67, 0.27, 0.33, 0.82);
-  if (foreground) drawRacket(ctx, outdoor, 0.70, 0.83, -0.83, 1.12);
+  if (foreground) {
+    const serveSwing = Math.max(0, 1 - time / 0.12);
+    drawRacket(ctx, outdoor, 0.65, 0.78, -0.74 - (outdoor ? 0 : 0.43 * serveSwing), 1.12);
+  } else if (outdoor) {
+    const serveSwing = Math.max(0, 1 - time / 0.10);
+    drawRacket(ctx, outdoor, 0.62, 0.225, -0.26 - 0.52 * serveSwing, 0.88);
+  } else {
+    const returnSwing = Math.max(0, 1 - Math.abs(time - motion.firstReveal) / 0.105);
+    drawRacket(ctx, outdoor, -0.57, 0.26, -0.13 + 0.63 * returnSwing, 0.86);
+  }
   if (time >= motion.firstReveal) {
     const firstFlight = motion.flights[0];
     if ((firstFlight.z >= 0.5) === foreground) drawImpact(ctx, firstFlight, time - firstFlight.end, '#8cfed2');
     const lastFlight = motion.flights.at(-1);
     if (time >= motion.secondReveal && (lastFlight.z >= 0.5) === foreground) {
-      drawImpact(ctx, lastFlight, Math.max(0, time - 0.98), '#f5d671');
+      drawImpact(ctx, lastFlight, Math.max(0, time - lastFlight.end), '#f5d671');
     }
   }
   const flight = movingPosition(motion, time);
