@@ -3,7 +3,7 @@ import {
   CircleDot, Dices, Feather, History, RotateCcw, Sparkles, UserRound, UsersRound,
 } from 'lucide-react';
 import Court from './Court.jsx';
-import { drawName, loadSession, parseNames, saveSession } from './pairing.js';
+import { drawName, loadSession, parseNames, randomIndex, saveSession } from './pairing.js';
 
 const sports = [
   { id: 'badminton', label: 'Cầu lông', Icon: Feather },
@@ -86,7 +86,7 @@ function ResultHistory({ pairs, sport, busy, confirming, onRequestReset, onCance
 
 export default function App() {
   const [session, setSession] = useState(loadSession);
-  const [roundId, setRoundId] = useState(null);
+  const [round, setRound] = useState(null);
   const [notice, setNotice] = useState('');
   const [announcement, setAnnouncement] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -95,18 +95,20 @@ export default function App() {
   const activeRound = useRef(null);
   const roundSerial = useRef(0);
 
-  const men = useMemo(() => parseNames(session.men), [session.men]);
-  const women = useMemo(() => parseNames(session.women), [session.women]);
+  const roster = round?.previousRoster ?? session;
+  const men = useMemo(() => parseNames(roster.men), [roster.men]);
+  const women = useMemo(() => parseNames(roster.women), [roster.women]);
   const readyCount = Math.min(men.length, women.length);
   const sport = sports.find(({ id }) => id === session.mode);
-  const sportPairs = session.pairs.filter((pair) => pair.mode === sport.id);
+  const visiblePairs = round?.pair ? session.pairs.slice(0, -1) : session.pairs;
+  const sportPairs = visiblePairs.filter((pair) => pair.mode === sport.id);
   const latestPair = sportPairs.at(-1);
-  const busy = roundId !== null;
-  const finished = session.pairs.length > 0 && readyCount === 0;
+  const busy = round !== null;
+  const finished = visiblePairs.length > 0 && readyCount === 0;
   const showSample = !session.men.trim() && !session.women.trim() && session.pairs.length === 0;
   let courtMessage = 'Còn bốc được ' + readyCount + ' cặp';
   if (busy) {
-    courtMessage = 'Cặp được bốc ở pha chạm sân cuối.';
+    courtMessage = round.pair ? 'Đang hiện tên người thứ hai…' : 'Cặp được bốc ở pha chạm sân cuối.';
   } else if (!readyCount) {
     courtMessage = finished
       ? 'Đã ghép hết cặp có thể · ' + (men.length + women.length) + ' người chưa ghép'
@@ -158,29 +160,49 @@ export default function App() {
     setAnnouncement('');
     setConfirmReset(false);
     const id = ++roundSerial.current;
-    activeRound.current = { id, session, men, women, number: sportPairs.length + 1 };
-    setRoundId(id);
+    const rallyCount = 7 + randomIndex(3);
+    activeRound.current = { id, rallyCount, session, men, women, number: sportPairs.length + 1 };
+    setRound({ id, rallyCount });
   }
 
-  const finishRound = useCallback((id) => {
+  const landRally = useCallback((id) => {
     const pending = activeRound.current;
-    if (pending?.id !== id) return;
+    if (pending?.id !== id || pending.pair) return;
 
     const drawSession = pending.session;
     const man = drawName(drawSession.men, pending.men);
     const woman = drawName(drawSession.women, pending.women);
-    const pair = { man: man.name, woman: woman.name, mode: drawSession.mode };
+    const pair = {
+      man: man.name,
+      woman: woman.name,
+      mode: drawSession.mode,
+      rallyCount: pending.rallyCount,
+    };
 
-    activeRound.current = null;
+    activeRound.current = { ...pending, pair };
     commit({
       ...drawSession,
       men: man.remaining,
       women: woman.remaining,
       pairs: [...drawSession.pairs, pair],
     });
-    setRoundId(null);
-    setAnnouncement('Cặp ' + pending.number + ' gồm ' + pair.man + ' và ' + pair.woman + '.');
+    setRound({
+      id,
+      rallyCount: pending.rallyCount,
+      pair,
+      previousRoster: { men: drawSession.men, women: drawSession.women },
+    });
+    setAnnouncement('Tên nam được bốc là ' + pair.man + '.');
   }, [commit]);
+
+  const finishRound = useCallback((id) => {
+    const pending = activeRound.current;
+    if (pending?.id !== id || !pending.pair) return;
+
+    activeRound.current = null;
+    setRound(null);
+    setAnnouncement('Cặp ' + pending.number + ' gồm ' + pending.pair.man + ' và ' + pending.pair.woman + '.');
+  }, []);
   const phase = busy ? 'Đang bốc cặp' : finished ? 'Hết cặp' : readyCount ? 'Sẵn sàng' : 'Chờ danh sách';
 
   return (
@@ -220,14 +242,14 @@ export default function App() {
 
         <div className="draw-grid">
           <Roster
-            id="men" title="Danh sách nam" side="men" text={session.men} count={men.length}
+            id="men" title="Danh sách nam" side="men" text={roster.men} count={men.length}
             disabled={busy} onChange={(text) => editList('men', text)} inputRef={menInput}
           />
           <section className="draw-panel panel" aria-label="Sân bốc cặp">
             <div className="court-frame">
               <Court
-                mode={session.mode} activeId={roundId}
-                pair={latestPair ?? null} onFinish={finishRound}
+                mode={session.mode} round={round} pair={latestPair ?? null}
+                onLand={landRally} onFinish={finishRound}
               />
               <div className={'court-status' + (busy ? ' court-status--active' : '')}>
                 <span aria-hidden="true" />{phase}
@@ -248,7 +270,7 @@ export default function App() {
             </div>
           </section>
           <Roster
-            id="women" title="Danh sách nữ" side="women" text={session.women} count={women.length}
+            id="women" title="Danh sách nữ" side="women" text={roster.women} count={women.length}
             disabled={busy} onChange={(text) => editList('women', text)} inputRef={womenInput}
           />
         </div>

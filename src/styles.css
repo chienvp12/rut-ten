@@ -252,46 +252,15 @@ button:focus-visible, a:focus-visible, textarea:focus-visible {
   align-items: center;
   gap: .45rem;
   pointer-events: none;
+}
+
+.court-name, .court-versus {
   animation: court-result-in 330ms cubic-bezier(.2, .8, .3, 1.25) both;
 }
 
 @keyframes court-result-in {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-.rally-progress {
-  position: absolute;
-  top: clamp(.6rem, 1.8vw, 1rem);
-  right: clamp(.6rem, 1.8vw, 1rem);
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  border: 1px solid #9bc0af47;
-  border-radius: 100px;
-  padding: .4rem .64rem;
-  background: #111c19ed;
-  color: #e6f1e8;
-  font-size: .8125rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.rally-marks {
-  display: flex;
-  gap: .19rem;
-}
-
-.rally-mark {
-  width: .35rem;
-  height: .35rem;
-  border-radius: 50%;
-  background: #52665d;
-}
-
-.rally-mark--filled {
-  background: var(--accent);
-  box-shadow: 0 0 8px #ddfa867a;
 }
 
 .court-name {

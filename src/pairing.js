@@ -14,16 +14,20 @@ export function parseNames(text) {
   });
 }
 
-export function drawName(text, candidates) {
+export function randomIndex(count) {
   const range = 2 ** 32;
-  const limit = range - range % candidates.length;
+  const limit = range - range % count;
   const randomValue = new Uint32Array(1);
 
   do {
     crypto.getRandomValues(randomValue);
   } while (randomValue[0] >= limit);
 
-  const { name, index } = candidates[randomValue[0] % candidates.length];
+  return randomValue[0] % count;
+}
+
+export function drawName(text, candidates) {
+  const { name, index } = candidates[randomIndex(candidates.length)];
   const lines = text.split(/\r\n|\n|\r/);
   lines.splice(index, 1);
   return { name, remaining: lines.join('\n') };

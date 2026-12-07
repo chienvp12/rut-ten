@@ -2,39 +2,74 @@ const width = 1000;
 const height = 550;
 const tau = Math.PI * 2;
 
-export const sportsMotion = {
+const contactPaths = {
   badminton: {
-    duration: 5.1,
-    serveAt: 0.06,
-    start: { x: 0.366, z: 0.81, lift: 154 },
-    flights: [
-      { end: 0.25, x: -0.34, z: 0.24, lift: 163, arc: 63, strike: true },
-      { end: 0.43, x: 0.377, z: 0.81, lift: 148, arc: 57, strike: true },
-      { end: 0.61, x: -0.329, z: 0.24, lift: 165, arc: 62, strike: true },
-      { end: 0.79, x: 0.37, z: 0.81, lift: 160, arc: 71, strike: true },
-      { end: 1, x: -0.46, z: 0.31, lift: 7, arc: -7 },
+    near: [
+      { x: 0.366, z: 0.81, lift: 154 },
+      { x: 0.377, z: 0.81, lift: 148 },
+      { x: 0.37, z: 0.81, lift: 160 },
+      { x: 0.40, z: 0.80, lift: 156 },
     ],
+    far: [
+      { x: -0.34, z: 0.24, lift: 163 },
+      { x: -0.329, z: 0.24, lift: 165 },
+      { x: -0.36, z: 0.25, lift: 157 },
+      { x: -0.335, z: 0.24, lift: 171 },
+    ],
+    arcs: [63, 57, 62, 71],
   },
   pickleball: {
-    duration: 5.0,
-    serveAt: 0.06,
-    start: { x: 0.368, z: 0.80, lift: 90 },
-    flights: [
-      { end: 0.24, x: -0.33, z: 0.25, lift: 105, arc: 28, strike: true },
-      { end: 0.42, x: 0.40, z: 0.80, lift: 89, arc: 24, strike: true },
-      { end: 0.60, x: -0.36, z: 0.25, lift: 103, arc: 25, strike: true },
-      { end: 0.79, x: 0.37, z: 0.80, lift: 91, arc: 36, strike: true },
-      { end: 0.905, x: -0.23, z: 0.37, lift: 10, arc: 22 },
-      { end: 1, x: -0.46, z: 0.27, lift: 10, arc: 25 },
+    near: [
+      { x: 0.368, z: 0.80, lift: 90 },
+      { x: 0.40, z: 0.80, lift: 89 },
+      { x: 0.37, z: 0.80, lift: 91 },
+      { x: 0.385, z: 0.79, lift: 87 },
     ],
+    far: [
+      { x: -0.33, z: 0.25, lift: 105 },
+      { x: -0.36, z: 0.25, lift: 103 },
+      { x: -0.345, z: 0.24, lift: 108 },
+      { x: -0.335, z: 0.25, lift: 101 },
+    ],
+    arcs: [28, 24, 25, 36],
   },
 };
 
-export function rallyStrikes(motion) {
-  return [
-    { time: motion.serveAt, ...motion.start },
-    ...motion.flights.filter((flight) => flight.strike).map((flight) => ({ time: flight.end, ...flight })),
+export function createRallyMotion(mode, rallyCount) {
+  const path = contactPaths[mode];
+  const preparation = 0.29;
+  const exchange = 0.72;
+  const duration = preparation + (rallyCount - 1) * exchange + 0.94;
+  const serveAt = preparation / duration;
+  const start = path.near[0];
+  const flights = Array.from({ length: rallyCount - 1 }, (_, index) => {
+    const strikeNumber = index + 1;
+    const side = strikeNumber % 2 === 0 ? path.near : path.far;
+    const position = side[Math.floor(strikeNumber / 2) % side.length];
+    return {
+      ...position,
+      end: (preparation + strikeNumber * exchange) / duration,
+      arc: path.arcs[index % path.arcs.length],
+      strike: true,
+    };
+  });
+  const strikes = [
+    { time: serveAt, ...start },
+    ...flights.map((flight) => ({ time: flight.end, ...flight })),
   ];
+
+  const landsNear = rallyCount % 2 === 0;
+  const direction = landsNear ? 1 : -1;
+  if (mode === 'pickleball') {
+    flights.push(
+      { end: 1 - 0.41 / duration, x: direction * 0.23, z: landsNear ? 0.63 : 0.37, lift: 10, arc: 22 },
+      { end: 1, x: direction * 0.46, z: landsNear ? 0.73 : 0.27, lift: 10, arc: 25 },
+    );
+  } else {
+    flights.push({ end: 1, x: direction * 0.46, z: landsNear ? 0.69 : 0.31, lift: 7, arc: -7 });
+  }
+
+  return { mode, duration, serveAt, start, flights, strikes };
 }
 
 function project(x, z, lift = 0) {
@@ -386,7 +421,7 @@ function drawProjectile(ctx, outdoor, motion, time) {
 }
 
 function drawSceneObjects(ctx, outdoor, motion, time, foreground) {
-  const strikes = rallyStrikes(motion);
+  const { strikes } = motion;
   for (const flight of motion.flights) {
     const age = time - flight.end;
     if (!flight.strike && (flight.z >= 0.5) === foreground && age >= 0 && age < 0.10) {
@@ -411,11 +446,10 @@ function drawSceneObjects(ctx, outdoor, motion, time, foreground) {
   }
 }
 
-export function paintCourt(canvas, mode, time) {
+export function paintCourt(canvas, motion, time) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const outdoor = mode === 'pickleball';
-  const motion = sportsMotion[mode];
+  const outdoor = motion.mode === 'pickleball';
   ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
   drawArena(ctx, outdoor);
   drawSurface(ctx, outdoor);
