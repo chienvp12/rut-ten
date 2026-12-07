@@ -4,28 +4,38 @@ const tau = Math.PI * 2;
 
 export const sportsMotion = {
   badminton: {
-    duration: 2.72,
-    start: [0.72, 0.74],
+    duration: 5.1,
+    serveAt: 0.06,
+    start: { x: 0.366, z: 0.81, lift: 154 },
     flights: [
-      { end: 0.48, x: -0.48, z: 0.27, lift: 205 },
-      { end: 1, x: 0.48, z: 0.72, lift: 166 },
+      { end: 0.25, x: -0.34, z: 0.24, lift: 163, arc: 63, strike: true },
+      { end: 0.43, x: 0.377, z: 0.81, lift: 148, arc: 57, strike: true },
+      { end: 0.61, x: -0.329, z: 0.24, lift: 165, arc: 62, strike: true },
+      { end: 0.79, x: 0.37, z: 0.81, lift: 160, arc: 71, strike: true },
+      { end: 1, x: -0.46, z: 0.31, lift: 7, arc: -7 },
     ],
-    firstReveal: 0.48,
-    secondReveal: 1,
   },
   pickleball: {
-    duration: 2.45,
-    start: [0.72, 0.21],
+    duration: 5.0,
+    serveAt: 0.06,
+    start: { x: 0.368, z: 0.80, lift: 90 },
     flights: [
-      { end: 0.35, x: -0.51, z: 0.61, lift: 130 },
-      { end: 0.66, x: -0.07, z: 0.63, lift: 94 },
-      { end: 0.83, x: 0.29, z: 0.72, lift: 53 },
-      { end: 1, x: 0.52, z: 0.75, lift: 29 },
+      { end: 0.24, x: -0.33, z: 0.25, lift: 105, arc: 28, strike: true },
+      { end: 0.42, x: 0.40, z: 0.80, lift: 89, arc: 24, strike: true },
+      { end: 0.60, x: -0.36, z: 0.25, lift: 103, arc: 25, strike: true },
+      { end: 0.79, x: 0.37, z: 0.80, lift: 91, arc: 36, strike: true },
+      { end: 0.905, x: -0.23, z: 0.37, lift: 10, arc: 22 },
+      { end: 1, x: -0.46, z: 0.27, lift: 10, arc: 25 },
     ],
-    firstReveal: 0.35,
-    secondReveal: 1,
   },
 };
+
+export function rallyStrikes(motion) {
+  return [
+    { time: motion.serveAt, ...motion.start },
+    ...motion.flights.filter((flight) => flight.strike).map((flight) => ({ time: flight.end, ...flight })),
+  ];
+}
 
 function project(x, z, lift = 0) {
   return {
@@ -207,13 +217,12 @@ function drawNet(ctx, outdoor) {
   line(ctx, nearLeft, nearRight, '#c2ede685', 1.5);
 }
 
-function drawRacket(ctx, outdoor, x, z, angle, scale) {
-  const base = project(x, z);
-  ellipse(ctx, base.x + 11, base.y + 6, 52 * scale, 13 * scale, '#071c1b64');
+function drawRacket(ctx, outdoor, hand, angle) {
   ctx.save();
-  ctx.translate(base.x, base.y);
+  ctx.translate(hand.x, hand.y);
   ctx.rotate(angle);
-  ctx.scale(scale, scale);
+  ctx.scale(0.59, 0.59);
+  ctx.translate(38, 0);
   line(ctx, { x: -41, y: 0 }, { x: 0, y: 0 }, '#d4edf0', 6);
   line(ctx, { x: -48, y: 0 }, { x: -25, y: 0 }, '#0f242b', 11);
   for (let offset = -46; offset < -27; offset += 4) {
@@ -242,22 +251,84 @@ function drawRacket(ctx, outdoor, x, z, angle, scale) {
 }
 
 function movingPosition(motion, time) {
-  let previousTime = 0;
-  let [previousX, previousZ] = motion.start;
+  let previousTime = motion.serveAt;
+  let previous = motion.start;
+  if (time <= previousTime) return previous;
+
   for (const flight of motion.flights) {
     if (time <= flight.end) {
       const progress = (time - previousTime) / (flight.end - previousTime);
       return {
-        x: previousX + (flight.x - previousX) * progress,
-        z: previousZ + (flight.z - previousZ) * progress,
-        lift: 10 + 4 * flight.lift * progress * (1 - progress),
+        x: previous.x + (flight.x - previous.x) * progress,
+        z: previous.z + (flight.z - previous.z) * progress,
+        lift: previous.lift + (flight.lift - previous.lift) * progress + 4 * flight.arc * progress * (1 - progress),
       };
     }
     previousTime = flight.end;
-    previousX = flight.x;
-    previousZ = flight.z;
+    previous = flight;
   }
-  return { x: previousX, z: previousZ, lift: 10 };
+  return previous;
+}
+
+function drawPlayer(ctx, outdoor, foreground, strikes, time) {
+  const base = foreground ? project(0.55, 0.84) : project(-0.53, 0.19);
+  const facing = foreground ? -1 : 1;
+  const size = foreground ? 1.13 : 0.86;
+  const shirt = foreground ? '#88efbb' : '#f6ce82';
+  const shirtShade = foreground ? '#337f6c' : '#a88757';
+  const shorts = foreground ? '#193b38' : '#273947';
+  const skin = foreground ? '#d99b76' : '#b78367';
+  const strike = strikes
+    .filter(({ z }) => (z >= 0.5) === foreground)
+    .reduce((nearest, current) => Math.abs(current.time - time) < Math.abs(nearest.time - time) ? current : nearest);
+  const offset = time - strike.time;
+  const reach = Math.max(0, 1 - Math.abs(offset) / 0.062);
+  const windup = Math.max(0, 1 - Math.abs(offset + 0.064) / 0.073) * (1 - reach);
+  const release = Math.max(0, 1 - Math.abs(offset - 0.055) / 0.074) * (1 - reach);
+  const jump = !outdoor && strike === strikes.at(-1) ? 16 * Math.max(0, 1 - Math.abs(offset) / 0.085) : 0;
+  const lean = 10 * reach + 7 * release - 5 * windup;
+  const target = project(strike.x, strike.z, strike.lift);
+  const shoulder = { x: 8 + lean, y: -76 };
+  const resting = { x: 46 - 34 * windup + 13 * release, y: (outdoor ? -64 : -99) - windup * 16 + release * 33 };
+  const head = {
+    x: resting.x + ((target.x - base.x) * facing / size - resting.x) * reach,
+    y: resting.y + ((target.y - base.y + jump) / size - resting.y) * reach,
+  };
+  const angle = Math.atan2(head.y - shoulder.y, head.x - shoulder.x);
+  const wrist = { x: head.x - 36 * Math.cos(angle), y: head.y - 36 * Math.sin(angle) };
+  const elbow = { x: (shoulder.x + wrist.x) / 2 - 3, y: (shoulder.y + wrist.y) / 2 + 10 };
+
+  ellipse(ctx, base.x, base.y + 3, (34 + jump * 0.25) * size, 8 * size, '#081c22a0');
+  ctx.save();
+  ctx.translate(base.x, base.y - jump);
+  ctx.scale(facing * size, size);
+  ctx.lineCap = 'round';
+
+  const backKnee = { x: -16 - windup * 6, y: -22 };
+  const frontKnee = { x: 15 + reach * 7, y: -22 };
+  line(ctx, { x: -7, y: -42 }, backKnee, '#152c35', 13);
+  line(ctx, backKnee, { x: -21, y: -5 }, '#846754', 9);
+  line(ctx, { x: 8, y: -41 }, frontKnee, shorts, 14);
+  line(ctx, frontKnee, { x: 19 + reach * 5, y: -4 }, skin, 9);
+  line(ctx, { x: -25, y: -2 }, { x: -13, y: -2 }, '#b9dad4', 6);
+  line(ctx, { x: 17 + reach * 5, y: -2 }, { x: 31 + reach * 5, y: -2 }, '#f1eee0', 6);
+  line(ctx, { x: -9 + lean, y: -77 }, { x: -24 + lean - windup * 5, y: -58 }, shirtShade, 11);
+  line(ctx, { x: -24 + lean - windup * 5, y: -58 }, { x: -18 + lean, y: -45 }, skin, 8);
+  shape(ctx, [
+    { x: -13 + lean, y: -80 }, { x: 6 + lean, y: -84 },
+    { x: 15 + lean, y: -77 }, { x: 9 + lean * 0.4, y: -39 }, { x: -12 + lean * 0.4, y: -40 },
+  ], gradient(ctx, -13, -80, 16, -40, [[0, shirt], [1, shirtShade]]), '#e6fbe461', 1.2);
+  line(ctx, { x: -5 + lean, y: -76 }, { x: -1 + lean * 0.55, y: -47 }, '#f1fff478', 2.2);
+  line(ctx, { x: 2 + lean, y: -81 }, { x: 3 + lean, y: -94 }, skin, 8);
+  ellipse(ctx, 4 + lean, -98, 11, 13, skin);
+  ellipse(ctx, -1 + lean, -105, 10.5, 8.5, '#192623');
+  ellipse(ctx, 13 + lean, -98, 3.6, 3.4, skin);
+
+  line(ctx, shoulder, elbow, shirt, 10.5);
+  line(ctx, elbow, wrist, skin, 8.5);
+  drawRacket(ctx, outdoor, wrist, angle);
+  ellipse(ctx, wrist.x, wrist.y, 5.3, 5, skin);
+  ctx.restore();
 }
 
 function drawImpact(ctx, flight, age, color) {
@@ -274,7 +345,7 @@ function drawProjectile(ctx, outdoor, motion, time) {
   const scale = 0.67 + 0.56 * position.z;
   const color = outdoor ? '#e3fa7c' : '#ecffe4';
 
-  if (time > 0 && time < 0.995) {
+  if (time > motion.serveAt && time < 0.995) {
     for (let i = 8; i >= 1; i -= 1) {
       const old = movingPosition(motion, Math.max(0, time - i * 0.012));
       const trail = project(old.x, old.z, old.lift);
@@ -315,26 +386,29 @@ function drawProjectile(ctx, outdoor, motion, time) {
 }
 
 function drawSceneObjects(ctx, outdoor, motion, time, foreground) {
-  if (foreground) {
-    const serveSwing = Math.max(0, 1 - time / 0.12);
-    drawRacket(ctx, outdoor, 0.65, 0.78, -0.74 - (outdoor ? 0 : 0.43 * serveSwing), 1.12);
-  } else if (outdoor) {
-    const serveSwing = Math.max(0, 1 - time / 0.10);
-    drawRacket(ctx, outdoor, 0.62, 0.225, -0.26 - 0.52 * serveSwing, 0.88);
-  } else {
-    const returnSwing = Math.max(0, 1 - Math.abs(time - motion.firstReveal) / 0.105);
-    drawRacket(ctx, outdoor, -0.57, 0.26, -0.13 + 0.63 * returnSwing, 0.86);
-  }
-  if (time >= motion.firstReveal) {
-    const firstFlight = motion.flights[0];
-    if ((firstFlight.z >= 0.5) === foreground) drawImpact(ctx, firstFlight, time - firstFlight.end, '#8cfed2');
-    const lastFlight = motion.flights.at(-1);
-    if (time >= motion.secondReveal && (lastFlight.z >= 0.5) === foreground) {
-      drawImpact(ctx, lastFlight, Math.max(0, time - lastFlight.end), '#f5d671');
+  const strikes = rallyStrikes(motion);
+  for (const flight of motion.flights) {
+    const age = time - flight.end;
+    if (!flight.strike && (flight.z >= 0.5) === foreground && age >= 0 && age < 0.10) {
+      drawImpact(ctx, flight, age, '#f5d671');
     }
   }
+  drawPlayer(ctx, outdoor, foreground, strikes, time);
+
   const flight = movingPosition(motion, time);
   if ((flight.z >= 0.5) === foreground) drawProjectile(ctx, outdoor, motion, time);
+
+  for (const strike of strikes) {
+    const age = time - strike.time;
+    if ((strike.z >= 0.5) !== foreground || age < 0 || age >= 0.047) continue;
+    const point = project(strike.x, strike.z, strike.lift);
+    const spread = 13 + age * 360;
+    ctx.save();
+    ctx.globalAlpha = 1 - age / 0.047;
+    glow(ctx, point.x, point.y, spread + 19, outdoor ? '#f0fb8eb0' : '#caffdfbd');
+    ellipse(ctx, point.x, point.y, spread, spread * 0.76, '#eaffd9', true);
+    ctx.restore();
+  }
 }
 
 export function paintCourt(canvas, mode, time) {

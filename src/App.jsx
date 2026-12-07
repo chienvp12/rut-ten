@@ -86,7 +86,7 @@ function ResultHistory({ pairs, sport, busy, confirming, onRequestReset, onCance
 
 export default function App() {
   const [session, setSession] = useState(loadSession);
-  const [round, setRound] = useState(null);
+  const [roundId, setRoundId] = useState(null);
   const [notice, setNotice] = useState('');
   const [announcement, setAnnouncement] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -98,29 +98,25 @@ export default function App() {
   const men = useMemo(() => parseNames(session.men), [session.men]);
   const women = useMemo(() => parseNames(session.women), [session.women]);
   const readyCount = Math.min(men.length, women.length);
-  const visibleMen = round ? round.previousMen : session.men;
-  const visibleWomen = round ? round.previousWomen : session.women;
-  const visibleMenCount = men.length + Number(Boolean(round));
-  const visibleWomenCount = women.length + Number(Boolean(round));
-  const visiblePairs = round ? session.pairs.slice(0, -1) : session.pairs;
   const sport = sports.find(({ id }) => id === session.mode);
-  const sportPairs = visiblePairs.filter((pair) => pair.mode === sport.id);
+  const sportPairs = session.pairs.filter((pair) => pair.mode === sport.id);
   const latestPair = sportPairs.at(-1);
-  const finished = visiblePairs.length > 0 && (visibleMenCount === 0 || visibleWomenCount === 0);
+  const busy = roundId !== null;
+  const finished = session.pairs.length > 0 && readyCount === 0;
   const showSample = !session.men.trim() && !session.women.trim() && session.pairs.length === 0;
   let courtMessage = 'Còn bốc được ' + readyCount + ' cặp';
-  if (round) {
-    courtMessage = 'Đang chọn một người từ mỗi danh sách…';
+  if (busy) {
+    courtMessage = 'Cặp được bốc ở pha chạm sân cuối.';
   } else if (!readyCount) {
     courtMessage = finished
       ? 'Đã ghép hết cặp có thể · ' + (men.length + women.length) + ' người chưa ghép'
       : 'Nhập ít nhất một người ở mỗi danh sách.';
   }
 
-  function commit(nextSession) {
+  const commit = useCallback((nextSession) => {
     saveSession(nextSession);
     setSession(nextSession);
-  }
+  }, []);
 
   function editList(side, text) {
     setNotice('');
@@ -161,39 +157,30 @@ export default function App() {
     setNotice('');
     setAnnouncement('');
     setConfirmReset(false);
-    const man = drawName(session.men, men);
-    const woman = drawName(session.women, women);
     const id = ++roundSerial.current;
-    const pair = { man: man.name, woman: woman.name, mode: session.mode };
-    activeRound.current = id;
-    setRound({
-      id,
-      number: sportPairs.length + 1,
-      pair,
-      previousMen: session.men,
-      previousWomen: session.women,
-      revealed: 0,
-    });
-    commit({
-      ...session,
-      men: man.remaining,
-      women: woman.remaining,
-      pairs: [...session.pairs, pair],
-    });
+    activeRound.current = { id, session, men, women, number: sportPairs.length + 1 };
+    setRoundId(id);
   }
 
-  const reveal = useCallback((id, revealed) => {
-    setRound((current) => current?.id === id ? { ...current, revealed } : current);
-  }, []);
+  const finishRound = useCallback((id) => {
+    const pending = activeRound.current;
+    if (pending?.id !== id) return;
 
-  const finishRound = useCallback((id, pair, number) => {
-    if (activeRound.current !== id) return;
+    const drawSession = pending.session;
+    const man = drawName(drawSession.men, pending.men);
+    const woman = drawName(drawSession.women, pending.women);
+    const pair = { man: man.name, woman: woman.name, mode: drawSession.mode };
+
     activeRound.current = null;
-    setRound(null);
-    setAnnouncement('Cặp ' + number + ' gồm ' + pair.man + ' và ' + pair.woman + '.');
-  }, []);
-
-  const busy = Boolean(round);
+    commit({
+      ...drawSession,
+      men: man.remaining,
+      women: woman.remaining,
+      pairs: [...drawSession.pairs, pair],
+    });
+    setRoundId(null);
+    setAnnouncement('Cặp ' + pending.number + ' gồm ' + pair.man + ' và ' + pair.woman + '.');
+  }, [commit]);
   const phase = busy ? 'Đang bốc cặp' : finished ? 'Hết cặp' : readyCount ? 'Sẵn sàng' : 'Chờ danh sách';
 
   return (
@@ -233,15 +220,14 @@ export default function App() {
 
         <div className="draw-grid">
           <Roster
-            id="men" title="Danh sách nam" side="men" text={visibleMen} count={visibleMenCount}
+            id="men" title="Danh sách nam" side="men" text={session.men} count={men.length}
             disabled={busy} onChange={(text) => editList('men', text)} inputRef={menInput}
           />
           <section className="draw-panel panel" aria-label="Sân bốc cặp">
             <div className="court-frame">
               <Court
-                mode={session.mode} round={round}
-                pair={latestPair ?? null}
-                onReveal={reveal} onFinish={finishRound}
+                mode={session.mode} activeId={roundId}
+                pair={latestPair ?? null} onFinish={finishRound}
               />
               <div className={'court-status' + (busy ? ' court-status--active' : '')}>
                 <span aria-hidden="true" />{phase}
@@ -262,7 +248,7 @@ export default function App() {
             </div>
           </section>
           <Roster
-            id="women" title="Danh sách nữ" side="women" text={visibleWomen} count={visibleWomenCount}
+            id="women" title="Danh sách nữ" side="women" text={session.women} count={women.length}
             disabled={busy} onChange={(text) => editList('women', text)} inputRef={womenInput}
           />
         </div>
