@@ -37,7 +37,9 @@ export function loadSession() {
         men: saved.men,
         women: saved.women,
         mode: saved.mode === 'pickleball' ? 'pickleball' : 'badminton',
-        pairs: saved.pairs.filter((pair) => typeof pair?.man === 'string' && typeof pair.woman === 'string'),
+        pairs: saved.pairs
+          .filter((pair) => typeof pair?.man === 'string' && typeof pair.woman === 'string')
+          .map((pair) => ({ ...pair, mode: pair.mode === 'pickleball' ? 'pickleball' : 'badminton' })),
       };
     }
   } catch {

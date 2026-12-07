@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  CircleDot, Dices, Feather, History, Sparkles, UserRound, UsersRound,
+  CircleDot, Dices, Feather, History, RotateCcw, Sparkles, UserRound, UsersRound,
 } from 'lucide-react';
 import Court from './Court.jsx';
 import { drawName, loadSession, parseNames, saveSession } from './pairing.js';
@@ -35,7 +35,7 @@ function Roster({ id, title, side, text, count, disabled, onChange, inputRef }) 
   );
 }
 
-function ResultHistory({ pairs }) {
+function ResultHistory({ pairs, sport, busy, confirming, onRequestReset, onCancelReset, onReset }) {
   return (
     <section id="lich-su" className="history panel mt-6 scroll-mt-6" aria-labelledby="history-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -43,8 +43,29 @@ function ResultHistory({ pairs }) {
           <History className="accent" size={22} aria-hidden="true" />
           Lịch sử ghép cặp
         </h2>
-        <span className="muted text-sm">{pairs.length} cặp</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="history-sport">{sport.label}</span>
+          <span className="muted text-sm">{pairs.length} cặp</span>
+          <button
+            type="button"
+            className="history-reset"
+            disabled={busy || pairs.length === 0}
+            aria-expanded={confirming}
+            onClick={onRequestReset}
+          >
+            <RotateCcw size={16} aria-hidden="true" /> Đặt lại lịch sử
+          </button>
+        </div>
       </div>
+      {confirming && (
+        <div className="history-confirm mt-4 flex flex-wrap items-center justify-between gap-3" role="group" aria-label="Xác nhận đặt lại lịch sử">
+          <p className="text-sm">Xóa toàn bộ cặp đã bốc của {sport.label}?</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="history-reset" onClick={onCancelReset}>Hủy</button>
+            <button type="button" className="history-reset history-reset--confirm" onClick={onReset}>Xóa lịch sử</button>
+          </div>
+        </div>
+      )}
       {pairs.length > 0 ? (
         <ol className="history-grid mt-4">
           {pairs.map((pair, index) => (
@@ -57,7 +78,7 @@ function ResultHistory({ pairs }) {
           ))}
         </ol>
       ) : (
-        <p className="muted mt-4 text-sm">Các cặp đã bốc sẽ hiện ở đây.</p>
+        <p className="muted mt-4 text-sm">Chưa có cặp nào ở môn {sport.label}.</p>
       )}
     </section>
   );
@@ -68,9 +89,11 @@ export default function App() {
   const [round, setRound] = useState(null);
   const [notice, setNotice] = useState('');
   const [announcement, setAnnouncement] = useState('');
+  const [confirmReset, setConfirmReset] = useState(false);
   const menInput = useRef(null);
   const womenInput = useRef(null);
   const activeRound = useRef(null);
+  const roundSerial = useRef(0);
 
   const men = useMemo(() => parseNames(session.men), [session.men]);
   const women = useMemo(() => parseNames(session.women), [session.women]);
@@ -80,7 +103,9 @@ export default function App() {
   const visibleMenCount = men.length + Number(Boolean(round));
   const visibleWomenCount = women.length + Number(Boolean(round));
   const visiblePairs = round ? session.pairs.slice(0, -1) : session.pairs;
-  const latestPair = visiblePairs.at(-1);
+  const sport = sports.find(({ id }) => id === session.mode);
+  const sportPairs = visiblePairs.filter((pair) => pair.mode === sport.id);
+  const latestPair = sportPairs.at(-1);
   const finished = visiblePairs.length > 0 && (visibleMenCount === 0 || visibleWomenCount === 0);
   const showSample = !session.men.trim() && !session.women.trim() && session.pairs.length === 0;
   let courtMessage = 'Còn bốc được ' + readyCount + ' cặp';
@@ -100,6 +125,19 @@ export default function App() {
   function editList(side, text) {
     setNotice('');
     commit({ ...session, [side]: text });
+  }
+
+  function selectSport(mode) {
+    setConfirmReset(false);
+    commit({ ...session, mode });
+  }
+
+  function resetHistory() {
+    if (activeRound.current) return;
+    const pairs = session.pairs.filter((pair) => pair.mode !== sport.id);
+    commit({ ...session, pairs });
+    setConfirmReset(false);
+    setAnnouncement('Đã xóa lịch sử ' + sport.label + '.');
   }
 
   function loadExample() {
@@ -122,13 +160,15 @@ export default function App() {
 
     setNotice('');
     setAnnouncement('');
+    setConfirmReset(false);
     const man = drawName(session.men, men);
     const woman = drawName(session.women, women);
-    const id = session.pairs.length + 1;
+    const id = ++roundSerial.current;
     const pair = { man: man.name, woman: woman.name, mode: session.mode };
     activeRound.current = id;
     setRound({
       id,
+      number: sportPairs.length + 1,
       pair,
       previousMen: session.men,
       previousWomen: session.women,
@@ -146,11 +186,11 @@ export default function App() {
     setRound((current) => current?.id === id ? { ...current, revealed } : current);
   }, []);
 
-  const finishRound = useCallback((id, pair) => {
+  const finishRound = useCallback((id, pair, number) => {
     if (activeRound.current !== id) return;
     activeRound.current = null;
     setRound(null);
-    setAnnouncement('Cặp ' + id + ' gồm ' + pair.man + ' và ' + pair.woman + '.');
+    setAnnouncement('Cặp ' + number + ' gồm ' + pair.man + ' và ' + pair.woman + '.');
   }, []);
 
   const busy = Boolean(round);
@@ -182,7 +222,7 @@ export default function App() {
                 className="sport-button"
                 aria-pressed={session.mode === id}
                 disabled={busy}
-                onClick={() => commit({ ...session, mode: id })}
+                onClick={() => selectSport(id)}
               >
                 <Icon size={18} aria-hidden="true" />
                 {label}
@@ -200,7 +240,7 @@ export default function App() {
             <div className="court-frame">
               <Court
                 mode={session.mode} round={round}
-                pair={latestPair?.mode === session.mode ? latestPair : null}
+                pair={latestPair ?? null}
                 onReveal={reveal} onFinish={finishRound}
               />
               <div className={'court-status' + (busy ? ' court-status--active' : '')}>
@@ -228,7 +268,12 @@ export default function App() {
         </div>
 
         <p className="sr-only" role="status" aria-live="polite">{announcement || notice}</p>
-        <ResultHistory pairs={visiblePairs} />
+        <ResultHistory
+          pairs={sportPairs} sport={sport} busy={busy} confirming={confirmReset}
+          onRequestReset={() => setConfirmReset(true)}
+          onCancelReset={() => setConfirmReset(false)}
+          onReset={resetHistory}
+        />
       </main>
     </div>
   );

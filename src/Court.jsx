@@ -34,12 +34,12 @@ export default function Court({ mode, round, pair, onReveal, onFinish }) {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         frame.time = 1;
         draw();
-        timeline.call(() => onFinish(activeId, round.pair), [], 0.01);
+        timeline.call(() => onFinish(activeId, round.pair, round.number), [], 0.01);
       } else {
         timeline.to(frame, { time: 1, duration: motion.duration, ease: 'none', onUpdate: draw });
         timeline.call(() => onReveal(activeId, 1), [], motion.duration * motion.firstReveal);
         timeline.call(() => onReveal(activeId, 2), [], motion.duration * motion.secondReveal);
-        timeline.call(() => onFinish(activeId, round.pair), [], motion.duration + 0.35);
+        timeline.call(() => onFinish(activeId, round.pair, round.number), [], motion.duration + 0.35);
       }
     }
 

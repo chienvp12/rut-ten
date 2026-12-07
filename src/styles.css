@@ -339,6 +339,47 @@ button:focus-visible, a:focus-visible, textarea:focus-visible {
   padding: clamp(1rem, 1.8vw, 1.3rem);
 }
 
+.history-sport {
+  padding: .25rem .65rem;
+  border-radius: 100px;
+  background: #293b31;
+  color: #e3f4bd;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.history-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-height: 38px;
+  padding: .35rem .65rem;
+  border: 1px solid #3a5045;
+  border-radius: 8px;
+  color: #dce7dd;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.history-reset:enabled:hover { background: #263b30; }
+.history-reset:disabled { opacity: .48; }
+
+.history-confirm {
+  padding: .65rem .75rem;
+  border: 1px solid #62523b;
+  border-radius: 10px;
+  background: #22231b;
+}
+
+.history-reset--confirm {
+  border-color: #997545;
+  color: #ffe1a5;
+  background: #463621;
+}
+
+.history-reset--confirm:enabled:hover { background: #594428; }
+
 .history-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
