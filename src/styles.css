@@ -1,0 +1,403 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+:root {
+  color: #f2f6ec;
+  background: #0e1513;
+  color-scheme: dark;
+  font-family: var(--font-sans);
+  --muted: #a7b8ae;
+  --accent: #ddfa86;
+  --border: #2a3b34;
+  --man: #99f1cc;
+  --woman: #f7d27b;
+}
+
+body {
+  min-width: 280px;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 760px 390px at 58% 12%, #1c3025 0, transparent 80%),
+    #0e1513;
+}
+
+button, a, textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:enabled, a {
+  cursor: pointer;
+}
+
+button:focus-visible, a:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.muted { color: var(--muted); }
+.accent { color: var(--accent); }
+
+.app-shell {
+  max-width: 1472px;
+  padding-inline: clamp(1rem, 3.8vw, 3.5rem);
+}
+
+.site-header {
+  min-height: 74px;
+  border-bottom: 1px solid #a7ccad22;
+}
+
+.brand {
+  color: #f6faed;
+  font-size: 1.0625rem;
+  text-decoration: none;
+}
+
+.brand-mark, .roster-icon {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 10px;
+  width: 39px;
+  height: 39px;
+}
+
+.brand-mark {
+  background: var(--accent);
+  color: #18221a;
+  box-shadow: 0 3px 18px #ddfa862e;
+}
+
+.history-link {
+  color: #c7d3cb;
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.history-link:hover { color: #f6faed; }
+
+.heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-block: clamp(2rem, 5vw, 4.1rem) clamp(1.6rem, 3.4vw, 2.8rem);
+}
+
+.page-title {
+  color: #f7faef;
+  font-size: clamp(2.35rem, 5.1vw, 4.6rem);
+  letter-spacing: -.075em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+.page-title span { color: var(--accent); }
+
+.sport-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #111c18;
+}
+
+.sport-button, .draw-button, .sample-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  border-radius: 10px;
+  font-weight: 700;
+  transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.sport-button {
+  min-height: 42px;
+  padding: .55rem .85rem;
+  color: #aabbb0;
+  font-size: .875rem;
+  white-space: nowrap;
+}
+
+.sport-button[aria-pressed="true"] {
+  background: #344c3a;
+  color: #edffbc;
+  box-shadow: inset 0 0 0 1px #526c4e;
+}
+
+.sport-button:enabled:hover { color: #faffec; }
+.sport-button:disabled { cursor: default; }
+
+.draw-grid {
+  display: grid;
+  grid-template-areas: "men court women";
+  grid-template-columns: minmax(0, .84fr) minmax(0, 2.52fr) minmax(0, .84fr);
+  gap: clamp(.8rem, 1.6vw, 1.4rem);
+}
+
+.panel {
+  min-width: 0;
+  background: #141f1a;
+  border: 1px solid var(--border);
+  border-radius: 19px;
+}
+
+.roster {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(.8rem, 1.45vw, 1.25rem);
+  box-shadow: 0 7px 23px #080c0926;
+}
+
+.roster--men { grid-area: men; }
+.roster--women { grid-area: women; }
+
+.roster--men .roster-icon {
+  background: #243d33;
+  color: var(--man);
+}
+
+.roster--women .roster-icon {
+  background: #3b3527;
+  color: var(--woman);
+}
+
+.roster-input {
+  flex: 1;
+  width: 100%;
+  min-height: 9.5rem;
+  padding: .8rem .8rem;
+  color: #f2f7ee;
+  background: #0d1713;
+  border: 1px solid #2b3f35;
+  border-radius: 11px;
+  resize: vertical;
+  font-size: 1rem;
+  line-height: 1.8;
+}
+
+.roster-input::placeholder { color: #819489; }
+
+.roster-input:disabled {
+  color: #b9c6bc;
+  opacity: 1;
+}
+
+.draw-panel {
+  grid-area: court;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 13px 36px #050a0773;
+  background: #111a17;
+}
+
+.court-frame {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1000 / 550;
+  background: #172d2a;
+}
+
+.court-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.court-status {
+  position: absolute;
+  top: clamp(.6rem, 1.8vw, 1rem);
+  left: clamp(.6rem, 1.8vw, 1rem);
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .42rem .66rem;
+  background: #111c19ed;
+  color: #e6f1e8;
+  border: 1px solid #9bc0af47;
+  border-radius: 100px;
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.court-status span {
+  background: #8bd5a7;
+  width: .46rem;
+  height: .46rem;
+  border-radius: 50%;
+}
+
+.court-status--active span {
+  background: #f7d27b;
+  box-shadow: 0 0 9px #f7d27bbf;
+}
+
+.court-results {
+  position: absolute;
+  inset: auto 6% 7%;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2.1rem minmax(0, 1fr);
+  align-items: center;
+  gap: .45rem;
+  pointer-events: none;
+}
+
+.court-name, .court-versus {
+  min-width: 0;
+  transform: translateY(8px);
+  opacity: 0;
+  transition: opacity 220ms ease, transform 330ms cubic-bezier(.2,.8,.3,1.25);
+}
+
+.court-name.is-revealed, .court-versus.is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.court-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  border-radius: 12px;
+  padding: .55rem .6rem;
+  color: #142119;
+  text-align: center;
+  font-size: clamp(.875rem, 1.8vw, 1.45rem);
+  font-weight: 800;
+  letter-spacing: -.045em;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+  box-shadow: 0 8px 24px #0a1b16bb;
+}
+
+.court-name--man { background: var(--man); }
+.court-name--woman { background: var(--woman); }
+
+.court-versus {
+  place-self: center;
+  color: #f2f8e6;
+  border-radius: 100%;
+  padding: .45rem;
+  background: #182f2a;
+  border: 1px solid #d4eeca69;
+}
+
+.draw-controls {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 1rem .75rem 1.2rem;
+  flex: 1;
+  border-top: 1px solid #9fbca22e;
+  gap: .8rem;
+}
+
+.status-copy {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.draw-button {
+  min-height: 45px;
+  padding: .66rem 1.1rem;
+  background: var(--accent);
+  color: #172019;
+  box-shadow: 0 4px 17px #94bc3826;
+}
+
+.draw-button:enabled:hover {
+  background: #ebffaf;
+  transform: translateY(-1px);
+}
+
+.draw-button:disabled { opacity: .55; }
+
+.sample-button {
+  min-height: 45px;
+  padding: .55rem .75rem;
+  border: 1px solid #3a5045;
+  color: #dce7dd;
+  font-size: .875rem;
+}
+
+.sample-button:hover { background: #21332a; }
+
+.history {
+  padding: clamp(1rem, 1.8vw, 1.3rem);
+}
+
+.history-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .6rem;
+}
+
+.history-pair {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: .65rem;
+  align-items: center;
+  padding: .6rem .7rem;
+  border: 1px solid #304037;
+  border-radius: 10px;
+  font-size: .875rem;
+  background: #101b16;
+  overflow-wrap: anywhere;
+}
+
+.pair-number {
+  min-width: 1.7rem;
+  padding: .15rem .25rem;
+  border-radius: 5px;
+  background: #293b31;
+  color: #b6c9bb;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.winner-man { color: var(--man); }
+.winner-woman { color: var(--woman); }
+
+@media (max-width: 980px) {
+  .draw-grid {
+    grid-template-areas: "men women" "court court";
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .roster-input {
+    min-height: 7rem;
+    height: 7rem;
+  }
+}
+
+@media (max-width: 540px) {
+  .site-header { min-height: 61px; }
+  .heading-row { gap: 1rem; }
+  .roster { padding: .65rem; }
+  .roster-icon { width: 28px; height: 32px; }
+  .roster-icon svg { width: 16px; }
+  .roster > div { gap: .4rem; margin-bottom: .6rem; }
+  .roster label { font-size: .875rem; }
+  .roster-input { padding: .5rem; }
+  .history-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
