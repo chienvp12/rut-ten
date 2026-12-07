@@ -108,7 +108,10 @@ export default function App() {
   const showSample = !session.men.trim() && !session.women.trim() && session.pairs.length === 0;
   let courtMessage = 'Còn bốc được ' + readyCount + ' cặp';
   if (busy) {
-    courtMessage = round.pair ? 'Đang hiện tên người thứ hai…' : 'Cặp được bốc ở pha chạm sân cuối.';
+    courtMessage = 'Đang chờ tên nam…';
+    if (round.pair) {
+      courtMessage = round.womanRevealed ? 'Đang hoàn tất lượt bốc…' : 'Đang chờ tên nữ…';
+    }
   } else if (!readyCount) {
     courtMessage = finished
       ? 'Đã ghép hết cặp có thể · ' + (men.length + women.length) + ' người chưa ghép'
@@ -160,12 +163,13 @@ export default function App() {
     setAnnouncement('');
     setConfirmReset(false);
     const id = ++roundSerial.current;
-    const rallyCount = 7 + randomIndex(3);
+    const rallyCount = 7 + randomIndex(6);
+    const manRevealBeat = 1 + randomIndex(rallyCount - 1);
     activeRound.current = { id, rallyCount, session, men, women, number: sportPairs.length + 1 };
-    setRound({ id, rallyCount });
+    setRound({ id, rallyCount, manRevealBeat });
   }
 
-  const landRally = useCallback((id) => {
+  const revealMan = useCallback((id) => {
     const pending = activeRound.current;
     if (pending?.id !== id || pending.pair) return;
 
@@ -186,22 +190,27 @@ export default function App() {
       women: woman.remaining,
       pairs: [...drawSession.pairs, pair],
     });
-    setRound({
-      id,
-      rallyCount: pending.rallyCount,
+    setRound((current) => current?.id === id ? {
+      ...current,
       pair,
       previousRoster: { men: drawSession.men, women: drawSession.women },
-    });
+    } : current);
     setAnnouncement('Tên nam được bốc là ' + pair.man + '.');
   }, [commit]);
 
-  const finishRound = useCallback((id) => {
+  const revealWoman = useCallback((id) => {
     const pending = activeRound.current;
     if (pending?.id !== id || !pending.pair) return;
 
+    setRound((current) => current?.id === id ? { ...current, womanRevealed: true } : current);
+    setAnnouncement('Cặp ' + pending.number + ' gồm ' + pending.pair.man + ' và ' + pending.pair.woman + '.');
+  }, []);
+
+  const finishRound = useCallback((id) => {
+    if (activeRound.current?.id !== id) return;
+
     activeRound.current = null;
     setRound(null);
-    setAnnouncement('Cặp ' + pending.number + ' gồm ' + pending.pair.man + ' và ' + pending.pair.woman + '.');
   }, []);
   const phase = busy ? 'Đang bốc cặp' : finished ? 'Hết cặp' : readyCount ? 'Sẵn sàng' : 'Chờ danh sách';
 
@@ -249,7 +258,7 @@ export default function App() {
             <div className="court-frame">
               <Court
                 mode={session.mode} round={round} pair={latestPair ?? null}
-                onLand={landRally} onFinish={finishRound}
+                onRevealMan={revealMan} onRevealWoman={revealWoman} onFinish={finishRound}
               />
               <div className={'court-status' + (busy ? ' court-status--active' : '')}>
                 <span aria-hidden="true" />{phase}

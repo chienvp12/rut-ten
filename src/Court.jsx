@@ -6,11 +6,12 @@ import { createRallyMotion, paintCourt } from './court-art.js';
 
 gsap.registerPlugin(useGSAP);
 
-const revealPause = 0.85;
+const reducedMotionRevealPause = 0.85;
 
-export default function Court({ mode, round, pair, onLand, onFinish }) {
+export default function Court({ mode, round, pair, onRevealMan, onRevealWoman, onFinish }) {
   const canvas = useRef(null);
   const activeId = round?.id;
+  const manRevealBeat = round?.manRevealBeat;
   const rallyCount = round?.rallyCount ?? pair?.rallyCount ?? 7;
   const motion = useMemo(() => createRallyMotion(mode, rallyCount), [mode, rallyCount]);
   const hasPair = Boolean(pair);
@@ -35,7 +36,11 @@ export default function Court({ mode, round, pair, onLand, onFinish }) {
     if (activeId) {
       const timeline = gsap.timeline();
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const landingTime = reducedMotion ? 0.01 : motion.duration;
+      const firstReveal = reducedMotion ? 0.01 : motion.strikes[manRevealBeat - 1].time * motion.duration;
+      const secondReveal = reducedMotion
+        ? firstReveal + reducedMotionRevealPause
+        : motion.strikes.at(-1).time * motion.duration;
+      const finishTime = reducedMotion ? secondReveal + 0.01 : motion.duration;
 
       if (reducedMotion) {
         frame.time = 1;
@@ -43,14 +48,19 @@ export default function Court({ mode, round, pair, onLand, onFinish }) {
       } else {
         timeline.to(frame, { time: 1, duration: motion.duration, ease: 'none', onUpdate: draw });
       }
-      timeline.call(() => onLand(activeId), [], landingTime);
-      timeline.call(() => onFinish(activeId), [], landingTime + revealPause);
+      timeline.call(() => onRevealMan(activeId), [], firstReveal);
+      timeline.call(() => onRevealWoman(activeId), [], secondReveal);
+      timeline.call(() => onFinish(activeId), [], finishTime);
     }
 
     return () => observer.disconnect();
-  }, { dependencies: [motion, activeId, hasPair, onLand, onFinish], revertOnUpdate: true });
+  }, {
+    dependencies: [motion, activeId, manRevealBeat, hasPair, onRevealMan, onRevealWoman, onFinish],
+    revertOnUpdate: true,
+  });
 
   const visiblePair = round ? round.pair : pair;
+  const showWoman = !round || round.womanRevealed;
 
   return (
     <>
@@ -58,7 +68,7 @@ export default function Court({ mode, round, pair, onLand, onFinish }) {
       {visiblePair && (
         <div className="court-results" aria-hidden="true">
           <span className="court-name court-name--man">{visiblePair.man}</span>
-          {!activeId && (
+          {showWoman && (
             <>
               <span className="court-versus"><Swords size={18} /></span>
               <span className="court-name court-name--woman">{visiblePair.woman}</span>
